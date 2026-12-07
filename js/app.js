@@ -89,6 +89,7 @@ function addWord(w) {
   ta.focus(); update();
 }
 function addText(t) { var ta = $("txt"), v = ta.value.trim(); ta.value = v ? v + (/[.!?]$/.test(v) ? " " : ". ") + t : t; ta.focus(); update(); }
+var COLOR = /^#[0-9a-f]{6}$/i;
 var hl = [], lastVal = "", hlColor = ls("np_hl") && COLOR.test(ls("np_hl")) ? ls("np_hl") : "#ffff00";
 $("hlColor").value = hlColor;
 $("hlColor").addEventListener("input", function (e) { hlColor = e.target.value; ls("np_hl", hlColor); });
@@ -110,17 +111,19 @@ function shiftRanges(ranges, oldV, newV) {
   });
   return out.filter(function (r) { return r.e > r.s; });
 }
-function cutHl(a, b) {
+function cutHl(a, b) { hl = cutRanges(hl, a, b); }
+function cutRanges(ranges, a, b) {
   var out = [];
-  hl.forEach(function (r) {
+  ranges.forEach(function (r) {
     if (r.e <= a || r.s >= b) { out.push(r); return; }
     if (r.s < a) out.push({ s: r.s, e: a, c: r.c });
     if (r.e > b) out.push({ s: b, e: r.e, c: r.c });
   });
-  hl = out;
+  return out;
 }
-function selRange() {
-  var ta = $("txt"), v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+function selRange() { return selRangeOf($("txt")); }
+function selRangeOf(ta) {
+  var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
   while (s < e && /\s/.test(v[s])) s++;
   while (e > s && /\s/.test(v[e - 1])) e--;
   return s < e ? [s, e] : null;
@@ -216,7 +219,6 @@ $("saveTpl").onclick = function () {
 
 
 /* ---------- manual highlights ---------- */
-var COLOR = /^#[0-9a-f]{6}$/i;
 function contrast(hex) {
   var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#1a1a1a" : "#ffffff";
@@ -245,15 +247,9 @@ var subOrder = function (c, s) { var i = CATS[c] ? CATS[c].subs.indexOf(s) : -1;
 var hue = function (n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return "hsl(" + h + " 32% 52%)"; };
 var authorF = "ALL", terms = [], sortMode = ls("np_sort") || "group";
 if (["group", "new", "old"].indexOf(sortMode) < 0) sortMode = "group";
-function buildSort() {
-  var box = $("sortRow"); box.textContent = "";
-  box.appendChild(mk("span", "sortlbl", "Sort"));
-  [["new", "🕒 Latest"], ["old", "Oldest"], ["group", "By category"]].forEach(function (o) {
-    var b = mk("button", "chip", o[1]); b.type = "button"; b.setAttribute("aria-pressed", sortMode === o[0]);
-    b.onclick = function () { sortMode = o[0]; ls("np_sort", sortMode); render(); $("list").scrollTop = 0; };
-    box.appendChild(b);
-  });
-}
+function buildSort() { $("sortSel").value = sortMode; }
+$("sortSel").onchange = function () { sortMode = this.value; ls("np_sort", sortMode); render(); $("list").scrollTop = 0; };
+$("byF").onchange = function () { authorF = this.value; render(); $("list").scrollTop = 0; };
 function shown() {
   return notes.filter(function (n) {
     if (terms.length) { var low = n.text.toLowerCase(); if (!terms.every(function (t) { return low.indexOf(t) >= 0; })) return false; }
@@ -326,22 +322,19 @@ $("q").addEventListener("keydown", function (e) { if (e.key === "Escape" && $("q
 $("qx").onclick = function () { $("q").value = ""; setQuery(); $("q").focus(); };
 
 function buildAuthors() {
-  var box = $("byf"); box.textContent = "";
-  var cnt = {}, names = [];
+  var sel = $("byF"), cnt = {}, names = [];
   notes.forEach(function (n) { var k = n.by || "?"; if (!(k in cnt)) { cnt[k] = 0; names.push(k); } cnt[k]++; });
   if (authorF !== "ALL" && !(authorF in cnt)) authorF = "ALL";
-  if (!names.length) return;
+  sel.hidden = !names.length;
   names.sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); });
-  box.appendChild(mk("span", "sortlbl", "By"));
-  [["ALL", "Everyone", notes.length]].concat(names.map(function (k) { return [k, k, cnt[k]]; })).forEach(function (o) {
-    var b = mk("button", "chip", o[1]); b.type = "button"; b.setAttribute("aria-pressed", authorF === o[0]);
-    if (o[0] !== "ALL") { var d = mk("span", "dot"); d.style.background = hue(o[0]); d.style.marginLeft = "0"; b.insertBefore(d, b.firstChild); }
-    b.appendChild(mk("span", "n", o[2]));
-    b.onclick = function () { authorF = o[0]; render(); $("list").scrollTop = 0; };
-    box.appendChild(b);
-  });
+  var sig = notes.length + "|" + names.map(function (k) { return k + ":" + cnt[k]; }).join(",");
+  if (sel.dataset.sig !== sig) { /* only rebuild when something changed, so an open dropdown isn't closed */
+    sel.dataset.sig = sig; sel.textContent = "";
+    var o = mk("option", null, "👤 Everyone"); o.value = "ALL"; sel.appendChild(o);
+    names.forEach(function (k) { var x = mk("option", null, k + " (" + cnt[k] + ")"); x.value = k; sel.appendChild(x); });
+  }
+  sel.value = authorF;
 }
-var editing = null;
 var PENCIL = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="2"/></svg>';
 function tagFor(n) {
   var tag = mk("div", "tag");
@@ -356,47 +349,91 @@ function appendTh(el, n) {
   th.onclick = function () { showRef(r); };
   el.appendChild(th);
 }
-function startEdit(n) {
-  editing = { id: n.id, value: n.text, ranges: (Array.isArray(n.hl) ? n.hl : []).map(function (r) { return { s: r.s, e: r.e, c: r.c }; }) };
-  render();
-  var ta = $("list").querySelector("textarea.ed");
-  if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.scrollIntoView({ block: "nearest" }); }
+
+/* ---------- edit dialog: text, highlights, category, subcategory, reference ---------- */
+var ed = null;
+function edCats() {
+  var box = $("edCats"); box.textContent = "";
+  Object.keys(CATS).forEach(function (c) {
+    var b = mk("button", "chip c-" + CATS[c].key, c); b.type = "button"; b.setAttribute("aria-pressed", ed.cat === c);
+    b.onclick = function () { if (ed.cat === c) return; ed.cat = c; ed.sub = ""; if (c !== "CLOTHING") ed.ref = 0; edBuild(); };
+    box.appendChild(b);
+  });
 }
-function commitEdit(n, saveBtn) {
-  var nz = normalize(editing.value, editing.ranges);
+function edSubs() {
+  var box = $("edSubs"); box.textContent = "";
+  if (!ed.cat || !CATS[ed.cat]) { box.appendChild(mk("span", "empty", "Pick a category first.")); return; }
+  CATS[ed.cat].subs.forEach(function (sb) {
+    var b = mk("button", "chip", SHORT[sb] || sb); b.type = "button"; b.title = sb; b.setAttribute("aria-pressed", ed.sub === sb);
+    b.onclick = function () { ed.sub = ed.sub === sb ? "" : sb; edSubs(); };
+    box.appendChild(b);
+  });
+}
+function edRefs() {
+  $("edRefWrap").hidden = ed.cat !== "CLOTHING";
+  var box = $("edRefs"); box.textContent = "";
+  REFS.forEach(function (r) {
+    var b = mk("button", "rf"); b.type = "button"; b.title = "Ref " + r.id + " · " + r.name; b.setAttribute("aria-pressed", ed.ref === r.id);
+    var im = mk("img"); im.src = r.img; im.alt = r.name; b.append(im, mk("span", null, "Ref " + r.id));
+    b.onclick = function () { ed.ref = ed.ref === r.id ? 0 : r.id; edRefs(); };
+    box.appendChild(b);
+  });
+}
+function edBuild() { edCats(); edSubs(); edRefs(); }
+function edPaint() { var ta = $("edTxt"), m = $("edMirror"); paintInto(m, ta.value, ed.ranges); m.scrollTop = ta.scrollTop; }
+function edUpdate() {
+  var v = $("edTxt").value, n = wc(v), ok = n >= MIN;
+  ed.ranges = shiftRanges(ed.ranges, ed.last, v); ed.last = v; edPaint();
+  var c = $("edCount"); c.textContent = n + " / " + MIN + " words"; c.className = "count" + (ok ? "" : " near");
+  var m = $("edMeter"); m.style.width = Math.min(100, n / MIN * 100) + "%"; m.style.background = ok ? "var(--ok)" : "var(--warn)";
+  $("edSave").disabled = !ok;
+}
+function openEdit(n) {
+  ed = { id: n.id, cat: n.cat || "", sub: n.sub || "", ref: n.ref || 0, last: n.text,
+         ranges: (Array.isArray(n.hl) ? n.hl : []).map(function (r) { return { s: r.s, e: r.e, c: r.c }; }) };
+  $("edTxt").value = n.text; $("edHlColor").value = hlColor;
+  edBuild(); edUpdate(); $("edSave").disabled = false; edUpdate();
+  $("edOv").classList.add("on");
+  var ta = $("edTxt"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function closeEdit() { ed = null; $("edOv").classList.remove("on"); }
+$("edTxt").addEventListener("input", edUpdate);
+$("edTxt").addEventListener("scroll", function () { $("edMirror").scrollTop = $("edTxt").scrollTop; });
+$("edTxt").addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("edSave").disabled) $("edSave").click(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ed) closeEdit(); });
+$("edHlColor").addEventListener("input", function (e) { hlColor = e.target.value; ls("np_hl", hlColor); $("hlColor").value = hlColor; });
+$("hlColor").addEventListener("input", function (e) { $("edHlColor").value = e.target.value; });
+["edHlApply", "edHlRemove"].forEach(function (id) { $(id).addEventListener("mousedown", function (e) { e.preventDefault(); }); });
+$("edHlApply").onclick = function () {
+  var ta = $("edTxt"), r = selRangeOf(ta); if (!r) { toast("Select some text first"); return; }
+  ed.ranges = cutRanges(ed.ranges, r[0], r[1]); ed.ranges.push({ s: r[0], e: r[1], c: hlColor }); edPaint();
+  ta.focus(); ta.setSelectionRange(r[1], r[1]);
+};
+$("edHlRemove").onclick = function () {
+  var ta = $("edTxt"), r = selRangeOf(ta); if (!r) { toast("Select highlighted text first"); return; }
+  ed.ranges = cutRanges(ed.ranges, r[0], r[1]); edPaint();
+  ta.focus(); ta.setSelectionRange(r[1], r[1]);
+};
+$("edCancel").onclick = closeEdit;
+$("edSave").onclick = function () {
+  if (!ed) return;
+  var n = null; for (var i = 0; i < notes.length; i++) if (notes[i].id === ed.id) n = notes[i];
+  if (!n) { closeEdit(); return; }
+  var nz = normalize($("edTxt").value, ed.ranges);
   if (wc(nz.text) < MIN) return;
-  var oldHl = JSON.stringify(validRanges(n.text, n.hl)), newHl = JSON.stringify(validRanges(nz.text, nz.hl));
-  if (nz.text === n.text && oldHl === newHl) { editing = null; render(); return; }
-  var u = Object.assign({}, n, { text: nz.text, edited: Date.now() });
+  var cat = ed.cat, sub = ed.sub, ref = cat === "CLOTHING" ? ed.ref : 0;
+  var same = nz.text === n.text && cat === (n.cat || "") && sub === (n.sub || "") && ref === (n.ref || 0) &&
+             JSON.stringify(validRanges(nz.text, nz.hl)) === JSON.stringify(validRanges(n.text, n.hl));
+  if (same) { closeEdit(); return; }
+  var u = Object.assign({}, n, { cat: cat, sub: sub, ref: ref, text: nz.text, edited: Date.now() });
   if (nz.hl.length) u.hl = nz.hl; else delete u.hl;
-  saveBtn.disabled = true;
+  var btn = $("edSave"); btn.disabled = true;
   Promise.resolve().then(function () { return store.updateNote(u); })
-    .then(function () { editing = null; render(); toast("Note updated"); })
-    .catch(function () { saveBtn.disabled = false; toast("Could not save — check the room / rules"); });
-}
-function editCard(n) {
-  var el = mk("article", "note editing " + (CATS[n.cat] ? CATS[n.cat].key : ""));
-  var nb = mk("div", "nb");
-  nb.appendChild(tagFor(n));
-  var ta = mk("textarea", "ed"); ta.value = editing.value; ta.setAttribute("aria-label", "Edit note text");
-  nb.appendChild(ta);
-  var meta = mk("div", "meta"), cnt = mk("span", "who"), acts = mk("div", "acts");
-  var cancel = mk("button", "sm", "Cancel"), save = mk("button", "sm sv", "Save"); cancel.type = save.type = "button";
-  var upd = function () { var c = wc(ta.value), ok = c >= MIN; cnt.textContent = c + " / " + MIN + " words"; cnt.className = "who" + (ok ? "" : " near"); save.disabled = !ok; };
-  ta.oninput = function () { editing.ranges = shiftRanges(editing.ranges, editing.value, ta.value); editing.value = ta.value; upd(); };
-  ta.onkeydown = function (e) {
-    if (e.key === "Escape") { editing = null; render(); }
-    else if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !save.disabled) commitEdit(n, save);
-  };
-  cancel.onclick = function () { editing = null; render(); };
-  save.onclick = function () { commitEdit(n, save); };
-  upd();
-  acts.append(cancel, save); meta.append(cnt, acts); nb.appendChild(meta);
-  el.appendChild(nb); appendTh(el, n);
-  return el;
-}
+    .then(function () { closeEdit(); toast("Note updated"); })
+    .catch(function () { btn.disabled = false; toast("Could not save — check the room / rules"); });
+};
+
 function render() {
-  var ae = document.activeElement, keep = ae && ae.classList && ae.classList.contains("ed") ? [ae.selectionStart, ae.selectionEnd] : null;
   buildSort(); buildAuthors(); buildFilters();
   var s = shown();
   $("total").textContent = "(" + s.length + ")";
@@ -406,7 +443,6 @@ function render() {
   if (!s.length) { host.textContent = ""; $("pgN").textContent = ""; host.appendChild(mk("p", "empty", terms.length ? "No notes contain “" + $("q").value.trim() + "”." : "No notes here yet.")); return; }
   $("pgN").textContent = ""; var st = host.scrollTop; host.textContent = "";
   s.forEach(function (n) { host.appendChild((function (n) {
-    if (editing && editing.id === n.id) return editCard(n);
     var el = mk("article", "note " + (CATS[n.cat] ? CATS[n.cat].key : ""));
     var nb = mk("div", "nb");
     var tag = tagFor(n);
@@ -422,9 +458,9 @@ function render() {
       Promise.resolve().then(function () { return store.delNote(n.id); }).catch(function () { toast("Could not delete"); });
     };
     del.onclick = (function (f) { return function (e) { e.stopPropagation(); f(e); }; })(del.onclick);
-    var ed = mk("button", "sm edit"); ed.type = "button"; ed.title = "Edit"; ed.setAttribute("aria-label", "Edit note"); ed.innerHTML = PENCIL;
-    ed.onclick = function (e) { e.stopPropagation(); startEdit(n); };
-    acts.append(ed, del); meta.append(who, acts); nb.appendChild(meta);
+    var eb = mk("button", "sm edit"); eb.type = "button"; eb.title = "Edit"; eb.setAttribute("aria-label", "Edit note"); eb.innerHTML = PENCIL;
+    eb.onclick = function (e) { e.stopPropagation(); openEdit(n); };
+    acts.append(eb, del); meta.append(who, acts); nb.appendChild(meta);
     el.appendChild(nb);
     el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", "Copy note: " + n.text);
     var fx = mk("div", "fx"), ok = mk("div", "ok");
@@ -455,7 +491,6 @@ function render() {
     return el;
   })(n)); });
   host.scrollTop = st;
-  if (keep) { var ta = host.querySelector("textarea.ed"); if (ta) { ta.focus(); ta.setSelectionRange(keep[0], keep[1]); } }
 }
 $("copyAll").onclick = async function () { var ok = await copyText(shown().map(function (n) { return n.text; }).join("\n")); toast(ok ? "Copied " + shown().length + " notes" : "Copy failed"); };
 $("lb").onclick = function () { $("lb").classList.remove("on"); };
@@ -471,7 +506,7 @@ if (window.ResizeObserver) { var ro = new ResizeObserver(function () { render();
 else addEventListener("resize", function () { render(); renderSug(); });
 
 /* ---------- room + storage ---------- */
-function onData(d) { notes = d.notes; custom = d.tpls; if (editing && !notes.some(function (n) { return n.id === editing.id; })) editing = null; render(); renderSug(); }
+function onData(d) { notes = d.notes; custom = d.tpls; if (ed && !notes.some(function (n) { return n.id === ed.id; })) { closeEdit(); toast("That note was deleted"); } render(); renderSug(); }
 function onStatus(s) {
   var b = $("status");
   var map = {

@@ -183,21 +183,20 @@ textarea{width:100%;resize:none;padding:10px;border:1px solid var(--line);border
 .search .sx:hover{background:var(--line)}
 .t .sh{background:color-mix(in srgb,var(--warn) 35%,transparent);color:inherit;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 35%,transparent)}
 
-/* sort chips */
-.sortrow{align-items:center;gap:6px;margin-bottom:6px;flex:none}
-.sortlbl{font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-right:2px}
-@media (max-width:859px){.sortrow .chip{font-size:.74rem;padding:2px 8px}}
-
-.byrow{align-items:center;gap:6px;margin-bottom:6px;flex:none}
-.byrow .chip .dot{margin-right:5px}
-@media (max-width:859px){.byrow .chip{font-size:.74rem;padding:2px 8px}}
-
-/* edit icon + inline editing */
+/* edit icon + edit dialog */
 .sm.edit{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;color:var(--mute)}
 .sm.edit:hover{color:var(--ink);border-color:var(--mute)}
-.note.editing,.note.editing:hover{cursor:default;background:var(--field);border-color:var(--a);box-shadow:0 0 0 1px color-mix(in srgb,var(--a) 50%,transparent)}
-.note .ed{flex:1;min-height:0;font-size:.95rem;padding:6px 8px;line-height:1.35}
-.note .ed:focus{outline:0;border-color:var(--a)}
-.meta .who.near{color:var(--warn)}
-.sm.sv{font-weight:700;background:var(--btn);border-color:var(--btn);color:var(--btn-ink);padding:4px 16px}
-.sm.sv:disabled{opacity:.4;cursor:not-allowed}
+.ed-dlg{max-width:620px}
+.ed-dlg .tawrap.edwrap{flex:none;height:150px}
+.ed-dlg .hltool{margin:4px 0 6px}
+.ed-dlg .refs{grid-template-columns:repeat(4,1fr)}
+.ed-dlg .rf img{height:44px}
+.ed-dlg .meter{margin:8px 0 6px}
+
+/* compact search + sort + author row (keeps the notes in focus) */
+.qrow{display:flex;align-items:center;gap:6px;margin:0 0 6px;flex:none}
+.qrow .search{margin:0;flex:1 1 120px;min-width:0}
+.sel{flex:0 1 auto;min-width:0;max-width:128px;padding:7px 8px;border:1px solid var(--line);border-radius:999px;background:var(--field);color:var(--ink);font:inherit;font-size:.8rem;text-overflow:ellipsis;cursor:pointer}
+.sel:hover,.sel:focus-visible{border-color:var(--mute)}
+.sel[hidden]{display:none}
+@media (max-width:859px){.sel{max-width:98px;font-size:.74rem;padding:7px 5px}}

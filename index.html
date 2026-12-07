@@ -50,13 +50,17 @@
 
   <section class="panel p-notes" aria-label="Notes">
     <div class="ph"><h2>Notes <span id="total" style="color:var(--mute);font-weight:400;font-size:.85rem"></span></h2><div class="pg" id="pgN"></div></div>
-    <div class="search" role="search">
-      <svg class="si" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="q" type="text" placeholder="Search notes…" autocomplete="off" spellcheck="false" aria-label="Search notes">
-      <button class="sx" id="qx" type="button" aria-label="Clear search" hidden>✕</button>
+    <div class="qrow">
+      <div class="search" role="search">
+        <svg class="si" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="text" placeholder="Search notes…" autocomplete="off" spellcheck="false" aria-label="Search notes">
+        <button class="sx" id="qx" type="button" aria-label="Clear search" hidden>✕</button>
+      </div>
+      <select id="sortSel" class="sel" aria-label="Sort notes" title="Sort">
+        <option value="new">🕒 Latest</option><option value="old">🕒 Oldest</option><option value="group">▦ By category</option>
+      </select>
+      <select id="byF" class="sel" aria-label="Filter by author" title="Filter by author" hidden></select>
     </div>
-    <div class="row sortrow" id="sortRow" role="group" aria-label="Sort notes"></div>
-    <div class="row byrow" id="byf" role="group" aria-label="Filter by author"></div>
     <div class="row" id="filters" style="margin-bottom:6px"></div>
     <div class="row" id="subf" style="margin-bottom:6px"></div>
     <div class="row filt-ref" id="reff" style="margin-bottom:8px"></div>
@@ -87,6 +91,28 @@
     <button class="btn pri" id="roomGo" type="button">Join room</button>
     <button class="btn" id="roomLocal" type="button">Use this device only</button>
     <button class="btn" id="roomX" type="button">Cancel</button>
+  </div>
+</div></div>
+
+<div class="ov" id="edOv"><div class="dlg ed-dlg" role="dialog" aria-label="Edit note">
+  <div class="ph"><h2>Edit note</h2></div>
+  <p class="lbl">Category</p><div class="row" id="edCats"></div>
+  <p class="lbl">Subcategory</p><div class="row" id="edSubs"></div>
+  <div id="edRefWrap" hidden><p class="lbl">Reference outfit</p><div class="refs edrefs" id="edRefs"></div></div>
+  <p class="lbl">Note · 30 words minimum</p>
+  <div class="hltool">
+    <label class="wheel" title="Pick highlight color"><input type="color" id="edHlColor" value="#ffff00" aria-label="Highlight color"></label>
+    <button class="btn sm" id="edHlApply" type="button">Highlight selection</button>
+    <button class="btn sm" id="edHlRemove" type="button">Remove highlight</button>
+  </div>
+  <div class="tawrap edwrap">
+    <textarea id="edTxt" aria-label="Note text"></textarea>
+    <div class="tamirror" id="edMirror" aria-hidden="true"></div>
+  </div>
+  <div class="meter"><i id="edMeter"></i></div>
+  <div class="bar">
+    <span class="count" id="edCount">0 / 30 words</span>
+    <div class="row"><button class="btn" id="edCancel" type="button">Cancel</button><button class="btn pri" id="edSave" type="button">Save</button></div>
   </div>
 </div></div>
 
